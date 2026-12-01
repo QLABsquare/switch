@@ -10,11 +10,15 @@ library(lme4)
 #1. Set path and merge all participants' clean_csv into one csv file
 # Participants to include
 ids <- c(
-  "switch_a_200","switch_a_201","switch_a_206","switch_a_207","switch_a_209","switch_a_211","switch_a_0213",
-  "swtich_a_214")
+  "switch_a_200","switch_a_201","switch_a_206","switch_a_207","switch_a_209","switch_a_213",
+  "swtich_a_214","switch_a_222","switch_a_225","switch_a_232","switch_a_226","switch_a_223", 
+  "switch_a_227","switch_a_228","switch_a_231","switch_a_234","switch_a_236","switch_a_211",
+  "switch_a_230","switch_a_237","switch_a_238","switch_a_239","switch_a_241","switch_a_245",
+  "switch_a_235","switch_a_242","switch_a_243","switch_a_250","switch_a_250","switch_a_244",
+  "switch_a_246","switch_a_247","switch_a_252")
 
 # Path and file list
-data_dir <- "/Volumes/data/projects/switch/gorilla_csv/clean_csv_for_click_analysis"
+data_dir <- "/Volumes/data/projects/switch/gorilla_csv/final_csv_for_click_analysis"
 csv_files <- list.files(data_dir, pattern = "\\.csv$", full.names = TRUE)
 
 # Keep only the csv that match one of the IDs in the file name
@@ -28,7 +32,7 @@ csv <- csv %>%
   rename(testing_time_point = phase)
 
 #2.1 Save the csv to NAS switch folder
-write_csv(csv, "/Volumes/data/projects/switch/r_outputs/adult_clean.csv")
+write_csv(csv, "/Volumes/data/projects/switch/r_outputs/clicking_analysis/adult/adult_clean.csv")
 
 #2.2. Check mean and range of participants' age
 mean_age <- mean(csv$age)
@@ -36,7 +40,7 @@ range_age <- range(csv$age)
 sd_age <- sd(csv$age)
 
 #3. Define output path and standard figure size
-output_dir <- "/Volumes/data/projects/switch/r_outputs"
+output_dir <- "/Volumes/data/projects/switch/r_outputs/clicking_analysis/adult"
 
 #3.1 Create another csv with mean click to target instrument
 click_TI <- csv %>%
@@ -134,80 +138,42 @@ ggsave(file.path(output_dir, "proportion_clickToTI_structure_event_line_adult.pn
 
 ################################################################################
 #6. glmer analysis from baseline (testing time point == 0) to instrument training (phase 1, testing time points 1,2)
-
-baseline_to_phase_1 <- csv %>%
-  filter(testing_time_point %in% c(0,1,2)) %>%
-  mutate(
-    testing_time_point = factor(testing_time_point, levels = c(0,1,2)),
-    cueType = factor(cueType)
-  )
-
-#sum coding for cueType
-baseline_to_phase_1 <- baseline_to_phase_1 %>%
-  mutate(cueType_sum = ifelse(cueType == "event", -0.5, 0.5))
-
-glmer_inst_training <- glmer(clickToTI ~ cueType_sum * testing_time_point + (1 | participant_ID),family = binomial, 
-                        data = baseline_to_phase_1, control = glmerControl(optimizer = "bobyqa")) 
-            ## removed (1 | verbs) as it's variance is zero (isSingular)
-
-summary(glmer_inst_training)
-
-#                                  Estimate Std. Error z value Pr(>|z|)    
-# (Intercept)                     -3.355638   0.002174 -1543.6  < 2e-16 ***
-# cueType_sum                     -0.600960   0.002245  -267.7  < 2e-16 ***
-# testing_time_point1              0.436237   0.002174   200.7  < 2e-16 ***
-# testing_time_point2              2.180100   0.589218     3.7 0.000216 ***
-# cueType_sum:testing_time_point1 -0.974051   0.002173  -448.2  < 2e-16 ***
-# cueType_sum:testing_time_point2  0.237739   0.002245   105.9  < 2e-16 ***     
-
-## Calculate the BF value for testing_time_point2
-
-baseline_to_phase_1_bf <- baseline_to_phase_1 %>%
-  mutate(time2_vs_baseline =
-           case_when(
-             testing_time_point == 2 ~ 1,
-             testing_time_point == 0 ~ 0,
-             TRUE ~ NA_real_
-           )) %>%
-  filter(!is.na(time2_vs_baseline))
-
-m0 <- glmer(clickToTI ~ cueType_sum +
-              (1 | participant_ID) + (1 | verb),
-            family = binomial,
-            data = baseline_to_phase_1_bf)
-
-m1 <- glmer(clickToTI ~ cueType_sum + time2_vs_baseline +
-              (1 | participant_ID) + (1 | verb),
-            family = binomial,
-            data = baseline_to_phase_1_bf)
-
-bf_time2 <- exp((BIC(m0) - BIC(m1)) / 2)
-bf_time2 ## 11.91909
+# 
+# baseline_to_phase_1 <- csv %>%
+#   filter(testing_time_point %in% c(0,1,2)) %>%
+#   mutate(
+#     testing_time_point = factor(testing_time_point, levels = c(0,1,2)),
+#     cueType = factor(cueType)
+#   )
+# 
+# #sum coding for cueType
+# baseline_to_phase_1 <- baseline_to_phase_1 %>%
+#   mutate(cueType_sum = ifelse(cueType == "event", -0.5, 0.5))
+# 
+# glmer_inst_training <- glmer(clickToTI ~ cueType_sum * testing_time_point + (1 | participant_ID),family = binomial, 
+#                         data = baseline_to_phase_1, control = glmerControl(optimizer = "bobyqa")) 
+#             ## removed (1 | verbs) as it's variance is zero (isSingular)
+# 
+# summary(glmer_inst_training)
+# 
+# 
 
 ################################################################################
-#6. glmer analysis from end of inst training (testing time point == 2) to modifier training (phase 2, testing time points 3,4)
+#7. glmer analysis from end of inst training (testing time point == 2) to modifier training (phase 2, testing time points 3,4)
 
-phase1_to_phase2 <- csv %>%
-  filter(testing_time_point %in% c(2,3,4)) %>%
-  mutate(
-    testing_time_point = factor(testing_time_point, levels = c(2,3,4))
-    )
-
-phase1_to_phase2 <- phase1_to_phase2 %>%
-  mutate(age_c = age - mean(age, na.rm = TRUE))
-
-glmer_mod_training <- glmer(clickToTA ~ testing_time_point * age_c + (1 | participant_ID) + (1 | verb),
-    family = binomial, data = phase1_to_phase2, control = glmerControl(optimizer = "bobyqa"))
-
-summary(glmer_mod_training)
-
-#                             Estimate Std. Error z value Pr(>|z|)   
-# (Intercept)                   1.5353     1.0064   1.526  0.12710   
-# testing_time_point3           1.5363     0.7822   1.964  0.04952 * 
-# testing_time_point4          16.9980  5844.4975   0.003  0.99768   
-# age_c                        -7.0139     2.6838  -2.613  0.00896 **
-# testing_time_point3:age_c     3.4584     2.0183   1.714  0.08661 . 
-# testing_time_point4:age_c   -49.3890 21930.5713  -0.002  0.99820  
+# phase1_to_phase2 <- csv %>%
+#   filter(testing_time_point %in% c(2,3,4)) %>%
+#   mutate(
+#     testing_time_point = factor(testing_time_point, levels = c(2,3,4))
+#     )
+# 
+# phase1_to_phase2 <- phase1_to_phase2 %>%
+#   mutate(age_c = age - mean(age, na.rm = TRUE))
+# 
+# glmer_mod_training <- glmer(clickToTA ~ testing_time_point * age_c + (1 | participant_ID) + (1 | verb),
+#     family = binomial, data = phase1_to_phase2, control = glmerControl(optimizer = "bobyqa"))
+# 
+# summary(glmer_mod_training)
 
 ################################################################################
 #8. the relationship between % click to Target Animal and change in click to Target Instrument 

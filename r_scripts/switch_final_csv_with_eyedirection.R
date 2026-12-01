@@ -1,5 +1,6 @@
 # This document combines gorilla csv with handed coded eye movement data
 # First written on May 19,2026 by Heesu Yun
+# Edited on Aug 18, 2026 to change the column name from TestingTime to phase and TrialOrder to trial_number to make it identical to clicking final csvs and reordered the trial_number 
 
 library(tidyverse)
 
@@ -12,10 +13,14 @@ out_dir   <- "/Volumes/data/projects/switch/gorilla_csv/final_csv_for_eyemovemen
 # remove leading zeros from audio files (e.g. "037" -> "37") to match with coded results csvs 
 strip_zero <- function(x) sub("^0+", "", x)
 
+phase_levels <- c("baseline", "phase1_training", "phase1_test",             
+                  "phase2_training", "phase2_test")                          
+
+
 # create final csv file that combines gorilla csv and eyecoding csv for
 # 9-10 yo participants, whose eyecoding is complete
 
-ids <- c("024")
+ids <- c("093")
 audio_files <- file.path(audio_dir, paste0("switch_", ids, "_clean_w_audio.csv"))
 
 for (af in audio_files) {
@@ -43,22 +48,30 @@ for (af in audio_files) {
         LookCode == "Left"  & grepl("left",  target_inst_loc,   ignore.case = TRUE) ~ "TI",
         TRUE ~ LookCode
       ),
-      Subject     = id,
-      TestingTime = case_when(
-        grepl("baseline_test",      File, ignore.case = TRUE) ~ "baseline_test",
-        grepl("phase_one_test",     File, ignore.case = TRUE) ~ "phase_one_test",
-        grepl("phase_one_training", File, ignore.case = TRUE) ~ "phase_one_training",
-        grepl("phase_two_test",     File, ignore.case = TRUE) ~ "phase_two_test",
-        grepl("phase_two_training", File, ignore.case = TRUE) ~ "phase_two_training",
+      Subject = id,
+      phase = case_when(                                                    
+        grepl("baseline_test",      File, ignore.case = TRUE) ~ "baseline",        
+        grepl("phase_one_training", File, ignore.case = TRUE) ~ "phase1_training", 
+        grepl("phase_one_test",     File, ignore.case = TRUE) ~ "phase1_test",      
+        grepl("phase_two_training", File, ignore.case = TRUE) ~ "phase2_training", 
+        grepl("phase_two_test",     File, ignore.case = TRUE) ~ "phase2_test",      
         TRUE ~ NA_character_
       ),
-      TrialOrder  = as.integer(gsub(".*_(\\d+)$", "\\1", File)),
-      Time        = Time_sec - verb_onset,
-      Is_start    = !duplicated(File)
+      phase = factor(phase, levels = phase_levels),                         
+      raw_trial = as.integer(gsub(".*_(\\d+)$", "\\1", File)),            
+      Time = Time_sec - verb_onset
     ) %>%
-    select(Subject, TestingTime, TrialOrder,
+    arrange(phase, raw_trial, Frame) %>%                             
+    group_by(phase) %>%                                                     
+    mutate(trial_number = dense_rank(raw_trial)) %>%                       
+    ungroup() %>%                                                        
+    mutate(
+      phase    = as.character(phase),                                
+      Is_start = !duplicated(File)                                        
+    ) %>%
+    select(Subject, phase, trial_number,                                   
            everything(),
-           -File, -Frame, -Coder)
+           -File, -Frame, -Coder, -raw_trial)                            
   
   write_csv(merged, file.path(out_dir, paste0("switch_", id, "_final_w_eyemovement.csv")))
   message("Done: ", id, " (", nrow(merged), " rows)")
